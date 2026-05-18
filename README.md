@@ -330,19 +330,93 @@ Trained weights are saved to `runs/capstone_detect/exp/weights/best.pt`.
 
 ### Step 6 — Run ROS 2 Policy Node
 
-Source your ROS 2 workspace and launch the policy node:
+The policy node loads `best.pt`, subscribes to a camera image topic, runs
+YOLOv8 inference on every frame, and publishes a `Twist` velocity command
+that drives the robot toward the detected object.
+
+#### 6.1 — Build the package
+
+```bash
+cd capstone_policy_ros
+colcon build
+source install/setup.bash
+cd ..
+```
+
+#### 6.2 — Install runtime dependencies
+
+```bash
+pip install ultralytics
+sudo apt install ros-humble-cv-bridge   # image conversion
+```
+
+#### 6.3 — Launch the node
 
 ```bash
 source /opt/ros/humble/setup.bash
 source capstone_policy_ros/install/setup.bash
 
-ros2 run capstone_policy_ros policy_node
+ros2 run capstone_policy_ros policy_node \
+    --ros-args -p model_path:=runs/capstone_detect/exp/weights/best.pt
 ```
 
-> **TODO**: Edit `capstone_policy_ros/capstone_policy_ros/policy_node.py` to:
-> - Load `best.pt` (from Step 5) with `ultralytics.YOLO`
-> - Subscribe to the camera image topic
-> - Run inference and publish robot control commands
+#### 6.4 — Override any parameter at launch
+
+All behaviour is configurable without editing code:
+
+```bash
+ros2 run capstone_policy_ros policy_node --ros-args \
+    -p model_path:=/abs/path/to/best.pt \
+    -p camera_topic:=/camera/image_raw \
+    -p cmd_topic:=/robot/cmd \
+    -p confidence:=0.6 \
+    -p target_class_id:=0 \
+    -p target_area_ratio:=0.10 \
+    -p linear_gain:=1.0 \
+    -p angular_gain:=2.0 \
+    -p max_linear:=0.3 \
+    -p max_angular:=1.0
+```
+
+**ROS 2 parameters:**
+
+| Parameter | Default | Description |
+|---|---|---|
+| `model_path` | `best.pt` | Path to `best.pt` from Step 5 |
+| `camera_topic` | `/camera/image_raw` | Input image topic (`sensor_msgs/Image`) |
+| `cmd_topic` | `/robot/cmd` | Output velocity topic (`geometry_msgs/Twist`) |
+| `debug_topic` | `/policy/debug_image` | Annotated image output (`sensor_msgs/Image`) |
+| `confidence` | `0.5` | Minimum detection confidence to act on |
+| `target_class_id` | `0` | YOLO class index to track (0 = first class in dataset.yaml) |
+| `target_area_ratio` | `0.10` | Desired bbox area / image area — controls approach distance |
+| `linear_gain` | `1.0` | P-gain for forward velocity |
+| `angular_gain` | `2.0` | P-gain for angular (turning) velocity |
+| `max_linear` | `0.3` | Maximum forward velocity (m/s) |
+| `max_angular` | `1.0` | Maximum angular velocity (rad/s) |
+
+#### 6.5 — Control policy
+
+The node implements a proportional controller:
+
+```
+angular.z = clip(-angular_gain × (bbox_cx - 0.5),  ±max_angular)
+linear.x  = clip( linear_gain  × (target_area_ratio - bbox_area), ±max_linear)
+```
+
+- When no target is detected the node publishes a **zero Twist** (safe stop).
+- `bbox_cx` is the normalised horizontal centre of the best detection (0 = left, 1 = right).
+- `bbox_area` is `bbox_w × bbox_h` in normalised units.
+
+#### 6.6 — Visualise detections
+
+The debug image (bounding boxes + confidence scores) is published on
+`/policy/debug_image` and can be viewed in RViz or `rqt_image_view`:
+
+```bash
+ros2 run rqt_image_view rqt_image_view /policy/debug_image
+```
+
+The debug publisher is zero-overhead when no node is subscribed.
 
 ---
 
@@ -406,7 +480,6 @@ Before running end-to-end on real hardware, complete these items:
 - [ ] Open `real2sim/nurec_export.py` and implement one of the three NuRec loading patterns
 - [ ] Update `--robot_pos` / `--robot_rot` in `physics_setup.py` from your calibration output
 - [ ] Set `--class_names` in `compile_dataset.py` to your actual object class names
-- [ ] Implement model loading and inference in `policy_node.py`
 - [ ] Choose the right YOLOv8 model size (`n/s/m/l/x`) based on your latency budget
 - [ ] Fill in demo video metrics: latency (ms) and task success rate (%)
 
