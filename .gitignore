@@ -1,0 +1,17 @@
+# Dataset & model weights (quá nặng cho GitHub)
+synthetic_data/dataset/
+*.pt
+*.ckpt
+*.pth
+real2sim/scenes/
+
+# Python
+__pycache__/
+*.pyc
+.env
+venv/
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db
