@@ -1,0 +1,28 @@
+# ── Core ML / vision ──────────────────────────────────────────────────────
+torch>=2.1.0
+torchvision>=0.16.0
+ultralytics>=8.0.0          # YOLOv8
+diffusers>=0.27.0            # Cosmos Transfer (HuggingFace-compatible pipeline)
+transformers>=4.40.0
+accelerate>=0.28.0
+
+# ── Image processing ──────────────────────────────────────────────────────
+Pillow>=10.0.0
+numpy>=1.24.0
+scipy>=1.11.0                # Optional: connected-component analysis in compile_dataset.py
+
+# ── Utilities ─────────────────────────────────────────────────────────────
+tqdm>=4.66.0
+
+# ── ROS 2 bridge (installed via apt / rosdep, NOT pip) ───────────────────
+# rclpy        → sudo apt install ros-humble-rclpy
+# std_msgs     → sudo apt install ros-humble-std-msgs
+# sensor_msgs  → sudo apt install ros-humble-sensor-msgs
+
+# ── NVIDIA Omniverse / Isaac Sim (installed via Omniverse Launcher) ───────
+# omni.isaac.kit, omni.usd, pxr  →  bundled with Isaac Sim python interpreter
+
+# ── Cosmos Transfer SDK (install when available) ──────────────────────────
+# TODO: Uncomment once the official package is released:
+# cosmos-transfer1              → pip install cosmos-transfer1
+# or clone from https://github.com/NVIDIA/cosmos-transfer1 and install locally
